@@ -701,7 +701,7 @@
       // =========================
       const TabButton = ({ id, label }) => (
         <button
-          className={`px-3 py-2 rounded-xl text-sm font-semibold chip hover:opacity-95 transition ${activeTab === id ? "chip-active" : ""}`}
+          className={`px-3 py-2 rounded-xl text-sm font-semibold chip text-slate-100 hover:text-slate-50 hover:opacity-95 transition ${activeTab === id ? "chip-active text-slate-50" : ""}`}
           onClick={() => setActiveTab(id)}
         >
           {label}
@@ -1340,8 +1340,8 @@
                 <div className="flex items-center gap-3">
                   <img src="logo.png" alt="Logo" className="w-10 h-10 rounded-2xl bg-white p-1" />
                   <div>
-                    <div className="text-white text-lg font-extrabold leading-tight">Memopoints</div>
-                    <div className="text-white/60 text-sm -mt-0.5">INNVIDA Professional Circle · panel operativo</div>
+                    <div className="text-slate-50 text-lg font-extrabold leading-tight">Memopoints</div>
+                    <div className="text-slate-200/70 text-sm -mt-0.5">INNVIDA Professional Circle · panel operativo</div>
                   </div>
                 </div>
 
