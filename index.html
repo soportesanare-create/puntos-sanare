@@ -1,0 +1,1390 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Memopoints | INNVIDA Professional Circle</title>
+
+  <!-- React + Babel (sin build) -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Tailwind -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+    :root {
+      --brandA: #0b1220;
+      --brandB: #111827;
+    }
+    body { font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #0b1220; }
+    .glass {
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.08);
+      backdrop-filter: blur(10px);
+    }
+    .card-hover { transition: transform .2s ease, box-shadow .2s ease; }
+    .card-hover:hover { transform: translateY(-3px); box-shadow: 0 20px 25px -5px rgba(0,0,0,.25); }
+    .badge-elite { background: linear-gradient(135deg, #f5f5f5 0%, #e5e7eb 100%); border: 2px solid rgba(17,24,39,.35); }
+    .badge-avanzado { background: linear-gradient(135deg, #fef08a 0%, #fde047 100%); border: 2px solid rgba(202,138,4,.45); }
+    .badge-profesional { background: linear-gradient(135deg, #e5e7eb 0%, #cbd5e1 100%); border: 2px solid rgba(100,116,139,.45); }
+    .chip {
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+    }
+    .chip-active {
+      background: rgba(59,130,246,.18);
+      border-color: rgba(59,130,246,.45);
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+
+    /* ===== Light theme overrides (fondo blanco) ===== */
+
+    body { background: #ffffff; color: #0f172a; }
+    /* Cards */
+    .glass {
+      background: rgba(15,23,42,.04);
+      border: 1px solid rgba(15,23,42,.10);
+      backdrop-filter: blur(6px);
+    }
+    .card-hover:hover { box-shadow: 0 16px 24px -8px rgba(15,23,42,.18); }
+
+    /* Chip */
+    .chip {
+      border: 1px solid rgba(15,23,42,.12);
+      background: rgba(15,23,42,.03);
+    }
+    .chip-active {
+      background: rgba(59,130,246,.12);
+      border-color: rgba(59,130,246,.35);
+    }
+
+    /* Tailwind dark-mode leftovers */
+    .text-white, .text-white\/40, .text-white\/50, .text-white\/60, .text-white\/70, .text-white\/80 { 
+      color: #0f172a !important; 
+    }
+    .border-white\/10 { border-color: rgba(15,23,42,.12) !important; }
+    .bg-white\/5 { background: rgba(15,23,42,.03) !important; }
+    .bg-white\/10 { background: rgba(15,23,42,.06) !important; }
+
+    /* Status colors: make them readable on white */
+    .text-emerald-100, .text-emerald-200, .text-emerald-300 { color: rgb(21 128 61) !important; } /* emerald-700 */
+    .text-sky-100, .text-sky-200 { color: rgb(3 105 161) !important; } /* sky-700 */
+    .text-red-200 { color: rgb(185 28 28) !important; } /* red-700 */
+
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useEffect, useMemo, useState } = React;
+
+    // =========================
+    //  MODELO BASE (del zip)
+    // =========================
+    const sistemaPuntosBase = {
+                ratioBase: 20,
+                bonusApp: 0.40,
+                valorPunto: 15,
+                precioPruebaGenomicaSTD: 90000,
+                tasaCanje: 0.50, // 50% breakage
+                costoRealFactor: 0.25 // 25% costo real
+            };
+
+    const circulosModelo = {
+                elite: {
+                    nombre: 'CÍRCULO ÉLITE',
+                    subtitle: 'Referentes de Excelencia Oncológica',
+                    badge: 'badge-elite',
+                    medicos: 15,
+                    pruebasGenomicasMes: 5,
+                    infusionesMes: 540000,
+                    prescripcionMensual: 990000,
+                    comisionGenomicaMes: 50000,
+                    comisionInfusionesMes: 108000,
+                    comisionTotalMes: 158000,
+                    comisionTotalAnio: 1896000,
+                    puntosBaseMes: 19800,
+                    puntosConApp: 27720,
+                    puntosAnio: 332640,
+                    valorBeneficiosAnio: 4989600,
+                    descuentoBeneficios: 0.20,
+                    beneficios: [
+                        { 
+                            nombre: '2 Congresos Internacionales (ASCO o ESMO)', 
+                            costo: 280000, // Registro $35k USD + vuelo $25k USD + hotel 5 días $12k USD x 2 = $144k USD = ~$2.8M MXN / 10 = $280k por congreso realista
+                            costoReal: 70000, // 25%
+                            puntos: 18667, 
+                            puntosDesc: 14933,
+                            detalle: 'Incluye registro, vuelo redondo y hospedaje'
+                        },
+                        { 
+                            nombre: 'Contador/Asesor Fiscal Anual Premium', 
+                            costo: 96000, // $8k/mes × 12 meses para servicio premium
+                            costoReal: 24000,
+                            puntos: 6400, 
+                            puntosDesc: 5120,
+                            detalle: 'Contabilidad, facturación, declaraciones, planeación fiscal'
+                        },
+                        { 
+                            nombre: 'Consultorio Premium 12 meses', 
+                            costo: 180000, // $15k/mes × 12 en zona premium CDMX
+                            costoReal: 45000,
+                            puntos: 12000, 
+                            puntosDesc: 9600,
+                            detalle: 'Renta en zona premium (Polanco, Interlomas, Santa Fe)'
+                        },
+                        { 
+                            nombre: 'Certificación Board Internacional', 
+                            costo: 120000, // $6k-7k USD típico para boards internacionales
+                            costoReal: 30000,
+                            puntos: 8000, 
+                            puntosDesc: 6400,
+                            detalle: 'ESMO, ASCO o equivalente'
+                        },
+                        {
+                            nombre: '20 Vuelos Nacionales',
+                            costo: 120000, // $6k promedio × 20
+                            costoReal: 30000,
+                            puntos: 8000,
+                            puntosDesc: 6400,
+                            detalle: 'CDMX-Cancún, GDL, MTY, etc. clase turista'
+                        },
+                        {
+                            nombre: '30 Noches Hotel (Categoría Business)',
+                            costo: 90000, // $3k/noche × 30 noches
+                            costoReal: 22500,
+                            puntos: 6000,
+                            puntosDesc: 4800,
+                            detalle: 'Hoteles 4-5 estrellas en ciudades principales'
+                        },
+                        {
+                            nombre: 'Tarjetas Amazon ($50,000 MXN)',
+                            costo: 50000,
+                            costoReal: 12500,
+                            puntos: 3333,
+                            puntosDesc: 2667,
+                            detalle: 'Crédito para compras Amazon México'
+                        },
+                        {
+                            nombre: 'Tarjetas Starbucks ($24,000 MXN)',
+                            costo: 24000,
+                            costoReal: 6000,
+                            puntos: 1600,
+                            puntosDesc: 1280,
+                            detalle: '~2 bebidas diarias por año'
+                        },
+                        { 
+                            nombre: '3 Pruebas Nomad Genetics Gratis', 
+                            costo: 270000, // $90k × 3
+                            costoReal: 27000, // Costo marginal real interno
+                            puntos: 18000, 
+                            puntosDesc: 14400,
+                            detalle: 'Cualquier panel disponible en catálogo'
+                        }
+                    ]
+                },
+                avanzado: {
+                    nombre: 'CÍRCULO AVANZADO',
+                    subtitle: 'Profesionales en Crecimiento Sostenido',
+                    badge: 'badge-avanzado',
+                    medicos: 60,
+                    pruebasGenomicasMes: 3,
+                    infusionesMes: 255000,
+                    prescripcionMensual: 525000,
+                    comisionGenomicaMes: 30000,
+                    comisionInfusionesMes: 51000,
+                    comisionTotalMes: 81000,
+                    comisionTotalAnio: 972000,
+                    puntosBaseMes: 10500,
+                    puntosConApp: 14700,
+                    puntosAnio: 176400,
+                    valorBeneficiosAnio: 2646000,
+                    descuentoBeneficios: 0.10,
+                    beneficios: [
+                        { 
+                            nombre: '1 Congreso Internacional', 
+                            costo: 140000,
+                            costoReal: 35000,
+                            puntos: 9333, 
+                            puntosDesc: 8400,
+                            detalle: 'Registro + vuelo + hospedaje incluidos'
+                        },
+                        {
+                            nombre: '2 Congresos Nacionales (SMEO)',
+                            costo: 60000, // $30k cada uno (registro $8k + hotel + viáticos)
+                            costoReal: 15000,
+                            puntos: 4000,
+                            puntosDesc: 3600,
+                            detalle: 'Incluye registro y hospedaje'
+                        },
+                        { 
+                            nombre: 'Contador/Asesor Fiscal Anual', 
+                            costo: 60000, // $5k/mes × 12
+                            costoReal: 15000,
+                            puntos: 4000, 
+                            puntosDesc: 3600,
+                            detalle: 'Contabilidad y declaraciones mensuales'
+                        },
+                        { 
+                            nombre: 'Consultorio 12 meses', 
+                            costo: 120000, // $10k/mes × 12
+                            costoReal: 30000,
+                            puntos: 8000, 
+                            puntosDesc: 7200,
+                            detalle: 'Renta en zona comercial'
+                        },
+                        {
+                            nombre: '10 Vuelos Nacionales',
+                            costo: 60000,
+                            costoReal: 15000,
+                            puntos: 4000,
+                            puntosDesc: 3600,
+                            detalle: 'Principales rutas nacionales'
+                        },
+                        {
+                            nombre: '15 Noches Hotel (Categoría Business)',
+                            costo: 45000,
+                            costoReal: 11250,
+                            puntos: 3000,
+                            puntosDesc: 2700,
+                            detalle: 'Hoteles 4 estrellas'
+                        },
+                        { 
+                            nombre: '4 Cursos Online Certificados', 
+                            costo: 32000, // $8k cada uno
+                            costoReal: 8000,
+                            puntos: 2133, 
+                            puntosDesc: 1920,
+                            detalle: 'Plataformas reconocidas (Coursera, Harvard, etc.)'
+                        },
+                        { 
+                            nombre: '2 Pruebas Nomad Genetics', 
+                            costo: 180000,
+                            costoReal: 18000,
+                            puntos: 12000, 
+                            puntosDesc: 10800,
+                            detalle: 'Cualquier panel disponible'
+                        }
+                    ]
+                },
+                profesional: {
+                    nombre: 'CÍRCULO PROFESIONAL',
+                    subtitle: 'Nuevos Talentos en Oncología',
+                    badge: 'badge-profesional',
+                    medicos: 225,
+                    pruebasGenomicasMes: 1,
+                    infusionesMes: 84000,
+                    prescripcionMensual: 174000,
+                    comisionGenomicaMes: 10000,
+                    comisionInfusionesMes: 16800,
+                    comisionTotalMes: 26800,
+                    comisionTotalAnio: 321600,
+                    puntosBaseMes: 3480,
+                    puntosConApp: 4872,
+                    puntosAnio: 58464,
+                    valorBeneficiosAnio: 876960,
+                    descuentoBeneficios: 0,
+                    beneficios: [
+                        {
+                            nombre: '1 Congreso Nacional',
+                            costo: 30000,
+                            costoReal: 7500,
+                            puntos: 2000,
+                            puntosDesc: 2000,
+                            detalle: 'Registro + hospedaje'
+                        },
+                        { 
+                            nombre: 'Contador/Asesor Fiscal Anual Básico', 
+                            costo: 36000, // $3k/mes × 12
+                            costoReal: 9000,
+                            puntos: 2400, 
+                            puntosDesc: 2400,
+                            detalle: 'Facturación y declaraciones básicas'
+                        },
+                        { 
+                            nombre: 'Consultorio 6 meses', 
+                            costo: 48000, // $8k/mes × 6
+                            costoReal: 12000,
+                            puntos: 3200, 
+                            puntosDesc: 3200,
+                            detalle: 'Renta semestral'
+                        },
+                        {
+                            nombre: '5 Vuelos Nacionales',
+                            costo: 30000,
+                            costoReal: 7500,
+                            puntos: 2000,
+                            puntosDesc: 2000,
+                            detalle: 'Rutas nacionales principales'
+                        },
+                        {
+                            nombre: '7 Noches Hotel (Categoría Standard)',
+                            costo: 17500, // $2.5k/noche
+                            costoReal: 4375,
+                            puntos: 1167,
+                            puntosDesc: 1167,
+                            detalle: 'Hoteles 3-4 estrellas'
+                        },
+                        { 
+                            nombre: '6 Cursos Online', 
+                            costo: 24000,
+                            costoReal: 6000,
+                            puntos: 1600, 
+                            puntosDesc: 1600,
+                            detalle: 'Cursos especializados online'
+                        },
+                        { 
+                            nombre: 'Suscripción UpToDate Anual', 
+                            costo: 15000,
+                            costoReal: 3750,
+                            puntos: 1000, 
+                            puntosDesc: 1000,
+                            detalle: 'Acceso completo por 12 meses'
+                        },
+                        { 
+                            nombre: '1 Prueba Nomad 50% Descuento', 
+                            costo: 45000,
+                            costoReal: 4500,
+                            puntos: 3000, 
+                            puntosDesc: 3000,
+                            detalle: 'Cualquier panel con 50% desc'
+                        }
+                    ]
+                }
+            };
+
+    // =========================
+    //  Helpers
+    // =========================
+    const LS_KEY = "memopoints.v1";
+
+    const uid = () => {
+      return (
+        Date.now().toString(36) +
+        "-" +
+        Math.random().toString(36).slice(2, 9)
+      ).toUpperCase();
+    };
+
+    const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+
+    const formatMXN = (n) => {
+      const v = Number(n || 0);
+      return v.toLocaleString("es-MX", { style: "currency", currency: "MXN" });
+    };
+
+    const formatInt = (n) => Number(n || 0).toLocaleString("es-MX");
+
+    const todayISO = () => {
+      const d = new Date();
+      const pad = (x) => String(x).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+    };
+
+    const getCircleLabel = (id) => {
+      if (!id) return "—";
+      const c = circulosModelo[id];
+      return c ? c.nombre : id;
+    };
+
+    const calcPoints = (montoMXN, usaApp, settings) => {
+      const amt = Number(montoMXN || 0);
+      if (!isFinite(amt) || amt <= 0) return 0;
+      const base = (amt / 1000) * Number(settings.ratioBase || 0);
+      const mult = usaApp ? (1 + Number(settings.bonusApp || 0)) : 1;
+      return Math.round(base * mult);
+    };
+
+    const sum = (arr) => arr.reduce((a,b) => a + (Number(b) || 0), 0);
+
+    const downloadText = (filename, text, mime="application/json") => {
+      const blob = new Blob([text], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    };
+
+    const toCSV = (rows) => {
+      const esc = (v) => {
+        const s = String(v ?? "");
+        if (/[",\n]/.test(s)) return `"${s.replace(/"/g,'""')}"`;
+        return s;
+      };
+      if (!rows.length) return "";
+      const headers = Object.keys(rows[0]);
+      const lines = [
+        headers.map(esc).join(","),
+        ...rows.map(r => headers.map(h => esc(r[h])).join(","))
+      ];
+      return lines.join("\n");
+    };
+
+    // =========================
+    //  App
+    // =========================
+    function App() {
+      const [activeTab, setActiveTab] = useState("resumen");
+      const [toast, setToast] = useState(null);
+
+      const [settings, setSettings] = useState(() => {
+        // defaults consistentes con el modelo (prescripción mensual * 20 puntos por cada $1,000)
+        return {
+          ...sistemaPuntosBase,
+          ratioBase: 20,
+        };
+      });
+
+      const [members, setMembers] = useState([]);
+      const [tx, setTx] = useState([]);
+
+      // Forms
+      const [memberForm, setMemberForm] = useState({
+        nombre: "",
+        circulo: "profesional",
+        email: "",
+        institucion: ""
+      });
+
+      const [activityForm, setActivityForm] = useState({
+        memberId: "",
+        fecha: todayISO(),
+        monto: "",
+        usaApp: true,
+        notas: ""
+      });
+
+      const [redeemForm, setRedeemForm] = useState({
+        memberId: "",
+        beneficioKey: "",
+        fecha: todayISO(),
+        notas: ""
+      });
+
+      // Load from LS (once)
+      useEffect(() => {
+        try {
+          const raw = localStorage.getItem(LS_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed?.settings) setSettings(prev => ({ ...prev, ...parsed.settings }));
+          if (Array.isArray(parsed?.members)) setMembers(parsed.members);
+          if (Array.isArray(parsed?.tx)) setTx(parsed.tx);
+        } catch (e) {
+          console.warn("No se pudo leer localStorage:", e);
+        }
+      }, []);
+
+      // Persist
+      useEffect(() => {
+        try {
+          const payload = { settings, members, tx };
+          localStorage.setItem(LS_KEY, JSON.stringify(payload));
+        } catch (e) {
+          console.warn("No se pudo guardar localStorage:", e);
+        }
+      }, [settings, members, tx]);
+
+      // Small toast helper
+      const pushToast = (kind, msg) => {
+        setToast({ kind, msg });
+        setTimeout(() => setToast(null), 2600);
+      };
+
+      // Derived
+      const membersById = useMemo(() => {
+        const map = {};
+        for (const m of members) map[m.id] = m;
+        return map;
+      }, [members]);
+
+      const pointsByMember = useMemo(() => {
+        const map = {};
+        for (const m of members) map[m.id] = 0;
+        for (const t of tx) {
+          map[t.memberId] = (map[t.memberId] || 0) + Number(t.puntos || 0);
+        }
+        return map;
+      }, [members, tx]);
+
+      const totals = useMemo(() => {
+        const issued = sum(tx.filter(t => t.puntos > 0).map(t => t.puntos));
+        const redeemed = Math.abs(sum(tx.filter(t => t.tipo === "canje").map(t => t.puntos)));
+        const outstanding = issued - redeemed;
+        const last10 = [...tx].sort((a,b) => (b.fecha||"").localeCompare(a.fecha||"")).slice(0, 10);
+        return { issued, redeemed, outstanding, last10 };
+      }, [tx]);
+
+      const circleStats = useMemo(() => {
+        const stats = {
+          elite: { members: 0, puntos: 0 },
+          avanzado: { members: 0, puntos: 0 },
+          profesional: { members: 0, puntos: 0 },
+        };
+        for (const m of members) {
+          const key = m.circulo || "profesional";
+          if (!stats[key]) stats[key] = { members: 0, puntos: 0 };
+          stats[key].members += 1;
+          stats[key].puntos += (pointsByMember[m.id] || 0);
+        }
+        return stats;
+      }, [members, pointsByMember]);
+
+      const benefitsForMember = (memberId) => {
+        const m = membersById[memberId];
+        if (!m) return [];
+        const circle = circulosModelo[m.circulo];
+        if (!circle) return [];
+        return (circle.beneficios || []).map((b, idx) => {
+          const key = `${m.circulo}::${idx}`;
+          const required = b.puntosDesc ?? Math.round((b.puntos || 0) * (1 - (circle.descuentoBeneficios || 0)));
+          return { key, circleId: m.circulo, ...b, requiredPoints: required };
+        });
+      };
+
+      // =========================
+      // Actions
+      // =========================
+      const addMember = () => {
+        const nombre = memberForm.nombre.trim();
+        if (!nombre) {
+          pushToast("error", "Pon el nombre del médico.");
+          return;
+        }
+        const newM = {
+          id: uid(),
+          nombre,
+          circulo: memberForm.circulo,
+          email: memberForm.email.trim(),
+          institucion: memberForm.institucion.trim(),
+          createdAt: new Date().toISOString()
+        };
+        setMembers(prev => [newM, ...prev]);
+        setMemberForm({ nombre: "", circulo: memberForm.circulo, email: "", institucion: "" });
+        pushToast("ok", "Médico agregado.");
+      };
+
+      const deleteMember = (id) => {
+        const hasTx = tx.some(t => t.memberId === id);
+        if (hasTx) {
+          pushToast("error", "No se puede borrar: este médico tiene movimientos. (Tip: exporta y recrea si lo necesitas)");
+          return;
+        }
+        setMembers(prev => prev.filter(m => m.id !== id));
+        pushToast("ok", "Médico eliminado.");
+      };
+
+      const addActivity = () => {
+        const memberId = activityForm.memberId;
+        if (!memberId || !membersById[memberId]) {
+          pushToast("error", "Selecciona un médico.");
+          return;
+        }
+        const monto = Number(activityForm.monto);
+        if (!isFinite(monto) || monto <= 0) {
+          pushToast("error", "Monto inválido.");
+          return;
+        }
+        const puntos = calcPoints(monto, !!activityForm.usaApp, settings);
+        const t = {
+          id: uid(),
+          tipo: "prescripcion",
+          memberId,
+          fecha: activityForm.fecha || todayISO(),
+          monto,
+          usaApp: !!activityForm.usaApp,
+          puntos,
+          notas: activityForm.notas?.trim() || ""
+        };
+        setTx(prev => [t, ...prev]);
+        setActivityForm({ ...activityForm, monto: "", notas: "" });
+        pushToast("ok", `Actividad registrada (+${formatInt(puntos)} puntos).`);
+      };
+
+      const redeem = () => {
+        const memberId = redeemForm.memberId;
+        if (!memberId || !membersById[memberId]) {
+          pushToast("error", "Selecciona un médico.");
+          return;
+        }
+        const options = benefitsForMember(memberId);
+        const chosen = options.find(o => o.key === redeemForm.beneficioKey);
+        if (!chosen) {
+          pushToast("error", "Selecciona un beneficio.");
+          return;
+        }
+        const current = pointsByMember[memberId] || 0;
+        const req = Number(chosen.requiredPoints || 0);
+        if (req <= 0) {
+          pushToast("error", "Beneficio inválido.");
+          return;
+        }
+        if (current < req) {
+          pushToast("error", `Puntos insuficientes. Requiere ${formatInt(req)} y tiene ${formatInt(current)}.`);
+          return;
+        }
+        const t = {
+          id: uid(),
+          tipo: "canje",
+          memberId,
+          fecha: redeemForm.fecha || todayISO(),
+          beneficio: chosen.nombre,
+          monto: chosen.costo || 0,
+          puntos: -req,
+          notas: redeemForm.notas?.trim() || ""
+        };
+        setTx(prev => [t, ...prev]);
+        setRedeemForm({ ...redeemForm, beneficioKey: "", notas: "" });
+        pushToast("ok", "Canje aplicado.");
+      };
+
+      const exportJSON = () => {
+        const payload = { settings, members, tx };
+        downloadText(`memopoints_export_${todayISO()}.json`, JSON.stringify(payload, null, 2));
+      };
+
+      const exportCSV = () => {
+        const rows = tx.map(t => ({
+          fecha: t.fecha,
+          tipo: t.tipo,
+          medico: membersById[t.memberId]?.nombre || "",
+          circulo: membersById[t.memberId]?.circulo || "",
+          monto_mxn: t.monto ?? "",
+          usa_app: t.usaApp ? "SI" : "NO",
+          puntos: t.puntos,
+          beneficio: t.beneficio ?? "",
+          notas: t.notas ?? ""
+        }));
+        const csv = toCSV(rows);
+        downloadText(`memopoints_movimientos_${todayISO()}.csv`, csv, "text/csv");
+      };
+
+      const importJSON = async (file) => {
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+
+          const newSettings = parsed?.settings ? { ...settings, ...parsed.settings } : settings;
+          const newMembers = Array.isArray(parsed?.members) ? parsed.members : [];
+          const newTx = Array.isArray(parsed?.tx) ? parsed.tx : [];
+
+          setSettings(newSettings);
+          setMembers(newMembers);
+          setTx(newTx);
+          pushToast("ok", "Importación completada.");
+        } catch (e) {
+          console.error(e);
+          pushToast("error", "No se pudo importar. Verifica el archivo.");
+        }
+      };
+
+      const resetAll = () => {
+        if (!confirm("¿Borrar TODO (médicos, movimientos y ajustes)?")) return;
+        setMembers([]);
+        setTx([]);
+        setSettings({ ...sistemaPuntosBase, ratioBase: 20 });
+        localStorage.removeItem(LS_KEY);
+        pushToast("ok", "Listo. Datos borrados.");
+      };
+
+      // =========================
+      // UI blocks
+      // =========================
+      const TabButton = ({ id, label }) => (
+        <button
+          className={`px-3 py-2 rounded-xl text-sm font-semibold chip hover:opacity-95 transition ${activeTab === id ? "chip-active" : ""}`}
+          onClick={() => setActiveTab(id)}
+        >
+          {label}
+        </button>
+      );
+
+      const StatCard = ({ title, value, sub }) => (
+        <div className="glass rounded-2xl p-4 card-hover">
+          <div className="text-white/70 text-xs font-semibold uppercase tracking-wide">{title}</div>
+          <div className="text-white text-2xl font-extrabold mt-1">{value}</div>
+          {sub ? <div className="text-white/60 text-sm mt-1">{sub}</div> : null}
+        </div>
+      );
+
+      const CirclePill = ({ circleId }) => {
+        const model = circulosModelo[circleId];
+        const cls = model?.badge || "badge-profesional";
+        return (
+          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold text-slate-900 ${cls}`}>
+            {model?.nombre || circleId}
+          </span>
+        );
+      };
+
+      // =========================
+      // Views
+      // =========================
+      const renderResumen = () => {
+        return (
+          <div className="space-y-6">
+            <div className="grid md:grid-cols-4 gap-4">
+              <StatCard title="Médicos" value={formatInt(members.length)} sub="registrados en el programa" />
+              <StatCard title="Puntos emitidos" value={formatInt(totals.issued)} sub="por prescripción registrada" />
+              <StatCard title="Puntos canjeados" value={formatInt(totals.redeemed)} sub="canjes aplicados" />
+              <StatCard title="Puntos disponibles" value={formatInt(totals.outstanding)} sub="emitidos - canjeados" />
+            </div>
+
+            <div className="grid lg:grid-cols-3 gap-4">
+              <div className="glass rounded-2xl p-5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-white text-lg font-extrabold">Distribución por círculo</div>
+                    <div className="text-white/60 text-sm">Miembros y puntos actuales</div>
+                  </div>
+                </div>
+
+                <div className="mt-4 space-y-3">
+                  {["elite","avanzado","profesional"].map((c) => (
+                    <div key={c} className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <CirclePill circleId={c} />
+                        <span className="text-white/70 text-sm">{formatInt(circleStats[c]?.members || 0)} médicos</span>
+                      </div>
+                      <div className="text-white font-bold">{formatInt(circleStats[c]?.puntos || 0)} pts</div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-5 text-white/70 text-sm">
+                  Regla actual: <span className="mono">{settings.ratioBase}</span> pts / $1,000 MXN
+                  {settings.bonusApp ? (
+                    <> + bono app <span className="mono">{Math.round(settings.bonusApp * 100)}%</span></>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="glass rounded-2xl p-5 lg:col-span-2">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-white text-lg font-extrabold">Últimos movimientos</div>
+                    <div className="text-white/60 text-sm">Prescripciones y canjes</div>
+                  </div>
+                  <div className="flex gap-2">
+                    <button className="px-3 py-2 rounded-xl chip text-white text-sm font-semibold" onClick={exportCSV}>
+                      Exportar CSV
+                    </button>
+                    <button className="px-3 py-2 rounded-xl chip text-white text-sm font-semibold" onClick={exportJSON}>
+                      Exportar JSON
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-4 overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-white/70">
+                        <th className="text-left py-2 pr-3">Fecha</th>
+                        <th className="text-left py-2 pr-3">Tipo</th>
+                        <th className="text-left py-2 pr-3">Médico</th>
+                        <th className="text-left py-2 pr-3">Círculo</th>
+                        <th className="text-right py-2 pr-3">Monto</th>
+                        <th className="text-right py-2 pr-3">Puntos</th>
+                        <th className="text-left py-2">Detalle</th>
+                      </tr>
+                    </thead>
+                    <tbody className="text-white">
+                      {totals.last10.length ? totals.last10.map((t) => {
+                        const m = membersById[t.memberId];
+                        return (
+                          <tr key={t.id} className="border-t border-white/10">
+                            <td className="py-2 pr-3 text-white/80">{t.fecha}</td>
+                            <td className="py-2 pr-3">
+                              <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${t.tipo === "canje" ? "bg-emerald-500/20 text-emerald-200" : "bg-sky-500/20 text-sky-200"}`}>
+                                {t.tipo === "canje" ? "Canje" : "Prescripción"}
+                              </span>
+                            </td>
+                            <td className="py-2 pr-3">{m?.nombre || "—"}</td>
+                            <td className="py-2 pr-3 text-white/80">{m ? getCircleLabel(m.circulo) : "—"}</td>
+                            <td className="py-2 pr-3 text-right text-white/80">{t.monto ? formatMXN(t.monto) : "—"}</td>
+                            <td className={`py-2 pr-3 text-right font-extrabold ${t.puntos < 0 ? "text-emerald-300" : "text-white"}`}>
+                              {t.puntos < 0 ? "-" : "+"}{formatInt(Math.abs(t.puntos))}
+                            </td>
+                            <td className="py-2 text-white/70">
+                              {t.tipo === "canje" ? t.beneficio : (t.usaApp ? "Con app" : "Sin app")}
+                              {t.notas ? <span className="text-white/50"> · {t.notas}</span> : null}
+                            </td>
+                          </tr>
+                        );
+                      }) : (
+                        <tr>
+                          <td className="py-6 text-white/60" colSpan={7}>
+                            Aún no hay movimientos. Ve a <b>Operación</b> para registrar una prescripción.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+      const renderOperacion = () => {
+        const sortedMembers = [...members].sort((a,b) => (a.nombre||"").localeCompare(b.nombre||""));
+        return (
+          <div className="space-y-6">
+            <div className="grid lg:grid-cols-2 gap-4">
+              <div className="glass rounded-2xl p-5">
+                <div className="text-white text-lg font-extrabold">Alta de médico</div>
+                <div className="text-white/60 text-sm">Agrega médicos y asígnalos a un círculo</div>
+
+                <div className="mt-4 grid md:grid-cols-2 gap-3">
+                  <div className="md:col-span-2">
+                    <label className="text-white/70 text-xs font-semibold">Nombre</label>
+                    <input
+                      className="mt-1 w-full rounded-xl bg-white/10 border border-white/10 text-white px-3 py-2 outline-none focus:ring-2 focus:ring-sky-500/40"
+                      value={memberForm.nombre}
+                      onChange={(e) => setMemberForm({ ...memberForm, nombre: e.target.value })}
+                      placeholder="Ej. Dra. Daniela Carmona"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-white/70 text-xs font-semibold">Círculo</label>
+                    <select
+                      className="mt-1 w-full rounded-xl bg-white/10 border border-white/10 text-white px-3 py-2 outline-none focus:ring-2 focus:ring-sky-500/40"
+                      value={memberForm.circulo}
+                      onChange={(e) => setMemberForm({ ...memberForm, circulo: e.target.value })}
+                    >
+                      <option value="elite">Élite</option>
+                      <option value="avanzado">Avanzado</option>
+                      <option value="profesional">Profesional</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-white/70 text-xs font-semibold">Institución (opcional)</label>
+                    <input
+                      className="mt-1 w-full rounded-xl bg-white/10 border border-white/10 text-white px-3 py-2 outline-none focus:ring-2 focus:ring-sky-500/40"
+                      value={memberForm.institucion}
+                      onChange={(e) => setMemberForm({ ...memberForm, institucion: e.target.value })}
+                      placeholder="Hospital / Clínica"
+                    />
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <label className="text-white/70 text-xs font-semibold">Email (opcional)</label>
+                    <input
+                      className="mt-1 w-full rounded-xl bg-white/10 border border-white/10 text-white px-3 py-2 outline-none focus:ring-2 focus:ring-sky-500/40"
+                      value={memberForm.email}
+                      onChange={(e) => setMemberForm({ ...memberForm, email: e.target.value })}
+                      placeholder="correo@dominio.com"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  className="mt-4 w-full rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-100 font-extrabold py-2 hover:bg-sky-500/25"
+                  onClick={addMember}
+                >
+                  Agregar médico
+                </button>
+              </div>
+
+              <div className="glass rounded-2xl p-5">
+                <div className="text-white text-lg font-extrabold">Registrar prescripción</div>
+                <div className="text-white/60 text-sm">Calcula puntos automáticamente y guarda el movimiento</div>
+
+                <div className="mt-4 grid md:grid-cols-2 gap-3">
+                  <div className="md:col-span-2">
+                    <label className="text-white/70 text-xs font-semibold">Médico</label>
+                    <select
+                      className="mt-1 w-full rounded-xl bg-white/10 border border-white/10 text-white px-3 py-2 outline-none focus:ring-2 focus:ring-sky-500/40"
+                      value={activityForm.memberId}
+                      onChange={(e) => setActivityForm({ ...activityForm, memberId: e.target.value })}
+                    >
+                      <option value="">Selecciona…</option>
+                      {sortedMembers.map(m => (
+                        <option key={m.id} value={m.id}>{m.nombre} · {circulosModelo[m.circulo]?.nombre || m.circulo}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-white/70 text-xs font-semibold">Fecha</label>
+                    <input
+                      type="date"
+                      className="mt-1 w-full rounded-xl bg-white/10 border border-white/10 text-white px-3 py-2 outline-none focus:ring-2 focus:ring-sky-500/40"
+                      value={activityForm.fecha}
+                      onChange={(e) => setActivityForm({ ...activityForm, fecha: e.target.value })}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-white/70 text-xs font-semibold">Monto (MXN)</label>
+                    <input
+                      inputMode="decimal"
+                      className="mt-1 w-full rounded-xl bg-white/10 border border-white/10 text-white px-3 py-2 outline-none focus:ring-2 focus:ring-sky-500/40"
+                      value={activityForm.monto}
+                      onChange={(e) => setActivityForm({ ...activityForm, monto: e.target.value.replace(/[^0-9.]/g, "") })}
+                      placeholder="Ej. 174000"
+                    />
+                  </div>
+
+                  <div className="md:col-span-2 flex items-center justify-between rounded-xl bg-white/5 border border-white/10 px-3 py-2">
+                    <div>
+                      <div className="text-white font-semibold">Aplicar bono por app</div>
+                      <div className="text-white/60 text-xs">+{Math.round(settings.bonusApp * 100)}% puntos</div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={!!activityForm.usaApp}
+                      onChange={(e) => setActivityForm({ ...activityForm, usaApp: e.target.checked })}
+                      className="h-5 w-5"
+                    />
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <label className="text-white/70 text-xs font-semibold">Notas (opcional)</label>
+                    <input
+                      className="mt-1 w-full rounded-xl bg-white/10 border border-white/10 text-white px-3 py-2 outline-none focus:ring-2 focus:ring-sky-500/40"
+                      value={activityForm.notas}
+                      onChange={(e) => setActivityForm({ ...activityForm, notas: e.target.value })}
+                      placeholder="Ej. Paciente nuevo / referencia / etc."
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-4 flex items-center justify-between text-white/70 text-sm">
+                  <div>
+                    Puntos estimados:
+                    <span className="ml-2 text-white font-extrabold">
+                      {formatInt(calcPoints(Number(activityForm.monto || 0), !!activityForm.usaApp, settings))}
+                    </span>
+                  </div>
+                  <div className="mono text-white/60">
+                    {settings.ratioBase} pts / $1,000
+                  </div>
+                </div>
+
+                <button
+                  className="mt-4 w-full rounded-xl bg-white text-slate-900 font-extrabold py-2 hover:opacity-95"
+                  onClick={addActivity}
+                >
+                  Guardar actividad
+                </button>
+              </div>
+            </div>
+
+            <div className="glass rounded-2xl p-5">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-white text-lg font-extrabold">Médicos y puntos</div>
+                  <div className="text-white/60 text-sm">Saldo actual por médico</div>
+                </div>
+              </div>
+
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-white/70">
+                      <th className="text-left py-2 pr-3">Médico</th>
+                      <th className="text-left py-2 pr-3">Círculo</th>
+                      <th className="text-left py-2 pr-3">Institución</th>
+                      <th className="text-right py-2 pr-3">Puntos</th>
+                      <th className="text-right py-2">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody className="text-white">
+                    {sortedMembers.length ? sortedMembers.map(m => (
+                      <tr key={m.id} className="border-t border-white/10">
+                        <td className="py-2 pr-3 font-semibold">{m.nombre}</td>
+                        <td className="py-2 pr-3"><CirclePill circleId={m.circulo} /></td>
+                        <td className="py-2 pr-3 text-white/70">{m.institucion || "—"}</td>
+                        <td className="py-2 pr-3 text-right font-extrabold">{formatInt(pointsByMember[m.id] || 0)}</td>
+                        <td className="py-2 text-right">
+                          <button
+                            className="px-3 py-1.5 rounded-xl chip text-white text-xs font-bold hover:opacity-95"
+                            onClick={() => {
+                              setRedeemForm(r => ({ ...r, memberId: m.id }));
+                              setActiveTab("canjes");
+                              pushToast("ok", "Listo: selecciona un beneficio para canjear.");
+                            }}
+                          >
+                            Canjear
+                          </button>
+                          <button
+                            className="ml-2 px-3 py-1.5 rounded-xl bg-red-500/15 border border-red-500/30 text-red-200 text-xs font-bold hover:opacity-95"
+                            onClick={() => deleteMember(m.id)}
+                          >
+                            Eliminar
+                          </button>
+                        </td>
+                      </tr>
+                    )) : (
+                      <tr>
+                        <td className="py-6 text-white/60" colSpan={5}>
+                          Sin médicos aún. Usa “Alta de médico” para empezar.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+      const renderCanjes = () => {
+        const sortedMembers = [...members].sort((a,b) => (a.nombre||"").localeCompare(b.nombre||""));
+        const opts = redeemForm.memberId ? benefitsForMember(redeemForm.memberId) : [];
+        const selected = opts.find(o => o.key === redeemForm.beneficioKey);
+
+        const member = membersById[redeemForm.memberId];
+        const current = redeemForm.memberId ? (pointsByMember[redeemForm.memberId] || 0) : 0;
+
+        return (
+          <div className="space-y-6">
+            <div className="glass rounded-2xl p-5">
+              <div className="text-white text-lg font-extrabold">Canjear beneficio</div>
+              <div className="text-white/60 text-sm">Aplica un canje y descuenta puntos del saldo</div>
+
+              <div className="mt-4 grid lg:grid-cols-3 gap-3">
+                <div className="lg:col-span-2">
+                  <label className="text-white/70 text-xs font-semibold">Médico</label>
+                  <select
+                    className="mt-1 w-full rounded-xl bg-white/10 border border-white/10 text-white px-3 py-2 outline-none focus:ring-2 focus:ring-emerald-500/30"
+                    value={redeemForm.memberId}
+                    onChange={(e) => setRedeemForm({ ...redeemForm, memberId: e.target.value, beneficioKey: "" })}
+                  >
+                    <option value="">Selecciona…</option>
+                    {sortedMembers.map(m => (
+                      <option key={m.id} value={m.id}>{m.nombre} · {circulosModelo[m.circulo]?.nombre || m.circulo}</option>
+                    ))}
+                  </select>
+
+                  <div className="mt-3">
+                    <label className="text-white/70 text-xs font-semibold">Beneficio</label>
+                    <select
+                      className="mt-1 w-full rounded-xl bg-white/10 border border-white/10 text-white px-3 py-2 outline-none focus:ring-2 focus:ring-emerald-500/30"
+                      value={redeemForm.beneficioKey}
+                      onChange={(e) => setRedeemForm({ ...redeemForm, beneficioKey: e.target.value })}
+                      disabled={!redeemForm.memberId}
+                    >
+                      <option value="">{redeemForm.memberId ? "Selecciona…" : "Primero elige un médico"}</option>
+                      {opts.map(o => (
+                        <option key={o.key} value={o.key}>
+                          {o.nombre} · {formatInt(o.requiredPoints)} pts
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="mt-3 grid md:grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-white/70 text-xs font-semibold">Fecha</label>
+                      <input
+                        type="date"
+                        className="mt-1 w-full rounded-xl bg-white/10 border border-white/10 text-white px-3 py-2 outline-none focus:ring-2 focus:ring-emerald-500/30"
+                        value={redeemForm.fecha}
+                        onChange={(e) => setRedeemForm({ ...redeemForm, fecha: e.target.value })}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-white/70 text-xs font-semibold">Notas (opcional)</label>
+                      <input
+                        className="mt-1 w-full rounded-xl bg-white/10 border border-white/10 text-white px-3 py-2 outline-none focus:ring-2 focus:ring-emerald-500/30"
+                        value={redeemForm.notas}
+                        onChange={(e) => setRedeemForm({ ...redeemForm, notas: e.target.value })}
+                        placeholder="Ej. Congreso 2026, etc."
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="glass rounded-2xl p-4">
+                  <div className="text-white font-extrabold">Resumen</div>
+                  <div className="mt-3 space-y-2 text-sm">
+                    <div className="flex justify-between text-white/70">
+                      <span>Saldo actual</span>
+                      <span className="text-white font-extrabold">{formatInt(current)} pts</span>
+                    </div>
+                    <div className="flex justify-between text-white/70">
+                      <span>Círculo</span>
+                      <span className="text-white font-extrabold">{member ? getCircleLabel(member.circulo) : "—"}</span>
+                    </div>
+
+                    <div className="border-t border-white/10 my-2"></div>
+
+                    <div className="text-white/70">
+                      Beneficio:
+                      <div className="text-white font-bold mt-1">{selected ? selected.nombre : "—"}</div>
+                    </div>
+
+                    <div className="flex justify-between text-white/70">
+                      <span>Requiere</span>
+                      <span className="text-emerald-200 font-extrabold">{selected ? formatInt(selected.requiredPoints) : "—"} pts</span>
+                    </div>
+
+                    <div className="flex justify-between text-white/70">
+                      <span>Costo (referencia)</span>
+                      <span className="text-white font-extrabold">{selected ? formatMXN(selected.costo || 0) : "—"}</span>
+                    </div>
+
+                    <div className="flex justify-between text-white/70">
+                      <span>Costo real estimado</span>
+                      <span className="text-white font-extrabold">
+                        {selected ? formatMXN(Math.round((selected.costo || 0) * (settings.costoRealFactor || 0.25))) : "—"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    className="mt-4 w-full rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-100 font-extrabold py-2 hover:bg-emerald-500/25 disabled:opacity-40"
+                    onClick={redeem}
+                    disabled={!selected}
+                  >
+                    Aplicar canje
+                  </button>
+
+                  <div className="mt-3 text-white/50 text-xs">
+                    Nota: Este módulo guarda todo en tu navegador (localStorage). Usa Exportar/Importar para respaldo.
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="glass rounded-2xl p-5">
+              <div className="text-white text-lg font-extrabold">Catálogo de beneficios por círculo</div>
+              <div className="text-white/60 text-sm">Los puntos “desc” reflejan el descuento de beneficios del círculo</div>
+
+              <div className="mt-4 grid lg:grid-cols-3 gap-4">
+                {["elite","avanzado","profesional"].map((cid) => {
+                  const c = circulosModelo[cid];
+                  return (
+                    <div key={cid} className="glass rounded-2xl p-4">
+                      <div className="flex items-center justify-between">
+                        <div className="text-white font-extrabold">{c.nombre}</div>
+                        <CirclePill circleId={cid} />
+                      </div>
+                      <div className="text-white/60 text-sm mt-1">
+                        Descuento beneficios: {Math.round((c.descuentoBeneficios || 0) * 100)}%
+                      </div>
+
+                      <div className="mt-3 space-y-2">
+                        {(c.beneficios || []).slice(0, 6).map((b, idx) => (
+                          <div key={idx} className="rounded-xl bg-white/5 border border-white/10 p-3">
+                            <div className="text-white font-semibold">{b.nombre}</div>
+                            <div className="mt-1 flex justify-between text-xs text-white/60">
+                              <span>{formatMXN(b.costo || 0)}</span>
+                              <span className="font-bold">{formatInt(b.puntosDesc ?? b.puntos)} pts</span>
+                            </div>
+                            <div className="text-white/50 text-xs mt-1">{b.detalle}</div>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="mt-3 text-white/50 text-xs">
+                        * Se muestran los primeros 6. El canje despliega todo el catálogo del círculo del médico.
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+      const renderModelo = () => {
+        return (
+          <div className="space-y-6">
+            <div className="glass rounded-2xl p-5">
+              <div className="text-white text-lg font-extrabold">Modelo financiero (referencia)</div>
+              <div className="text-white/60 text-sm">
+                Estos números vienen del archivo original y sirven como proyección. Tu operación real está en “Operación”.
+              </div>
+
+              <div className="mt-4 grid lg:grid-cols-3 gap-4">
+                {Object.entries(circulosModelo).map(([id, c]) => (
+                  <div key={id} className="glass rounded-2xl p-5 card-hover">
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <div className="text-white text-xl font-extrabold">{c.nombre}</div>
+                        <div className="text-white/60 text-sm">{c.subtitle}</div>
+                      </div>
+                      <div className={`w-11 h-11 rounded-2xl ${c.badge}`}></div>
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                      <div className="rounded-xl bg-white/5 border border-white/10 p-3">
+                        <div className="text-white/60 text-xs font-semibold">Médicos</div>
+                        <div className="text-white font-extrabold">{formatInt(c.medicos)}</div>
+                      </div>
+                      <div className="rounded-xl bg-white/5 border border-white/10 p-3">
+                        <div className="text-white/60 text-xs font-semibold">Prescripción mensual</div>
+                        <div className="text-white font-extrabold">{formatMXN(c.prescripcionMensual)}</div>
+                      </div>
+                      <div className="rounded-xl bg-white/5 border border-white/10 p-3">
+                        <div className="text-white/60 text-xs font-semibold">Puntos base/mes</div>
+                        <div className="text-white font-extrabold">{formatInt(c.puntosBaseMes)} pts</div>
+                      </div>
+                      <div className="rounded-xl bg-white/5 border border-white/10 p-3">
+                        <div className="text-white/60 text-xs font-semibold">Puntos con app/mes</div>
+                        <div className="text-white font-extrabold">{formatInt(c.puntosConApp)} pts</div>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 rounded-xl bg-white/5 border border-white/10 p-3">
+                      <div className="text-white/60 text-xs font-semibold">Comisión total anual</div>
+                      <div className="text-white text-lg font-extrabold">{formatMXN(c.comisionTotalAnio)}</div>
+                      <div className="text-white/50 text-xs mt-1">
+                        Beneficios (valor anual): {formatMXN(c.valorBeneficiosAnio)} · Descuento: {Math.round((c.descuentoBeneficios||0)*100)}%
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+      const renderConfig = () => {
+        return (
+          <div className="space-y-6">
+            <div className="glass rounded-2xl p-5">
+              <div className="text-white text-lg font-extrabold">Configuración</div>
+              <div className="text-white/60 text-sm">Ajusta reglas de puntos. Se guarda en tu navegador.</div>
+
+              <div className="mt-4 grid md:grid-cols-3 gap-3">
+                <div>
+                  <label className="text-white/70 text-xs font-semibold">Pts por $1,000 MXN</label>
+                  <input
+                    inputMode="decimal"
+                    className="mt-1 w-full rounded-xl bg-white/10 border border-white/10 text-white px-3 py-2 outline-none focus:ring-2 focus:ring-sky-500/40"
+                    value={settings.ratioBase}
+                    onChange={(e) => setSettings({ ...settings, ratioBase: clamp(Number(e.target.value || 0), 0, 500) })}
+                  />
+                  <div className="text-white/50 text-xs mt-1">En el modelo base está en 20.</div>
+                </div>
+
+                <div>
+                  <label className="text-white/70 text-xs font-semibold">Bono app</label>
+                  <input
+                    inputMode="decimal"
+                    className="mt-1 w-full rounded-xl bg-white/10 border border-white/10 text-white px-3 py-2 outline-none focus:ring-2 focus:ring-sky-500/40"
+                    value={settings.bonusApp}
+                    onChange={(e) => setSettings({ ...settings, bonusApp: clamp(Number(e.target.value || 0), 0, 5) })}
+                  />
+                  <div className="text-white/50 text-xs mt-1">0.40 = 40% extra puntos.</div>
+                </div>
+
+                <div>
+                  <label className="text-white/70 text-xs font-semibold">Valor punto (referencia)</label>
+                  <input
+                    inputMode="decimal"
+                    className="mt-1 w-full rounded-xl bg-white/10 border border-white/10 text-white px-3 py-2 outline-none focus:ring-2 focus:ring-sky-500/40"
+                    value={settings.valorPunto}
+                    onChange={(e) => setSettings({ ...settings, valorPunto: clamp(Number(e.target.value || 0), 0, 100000) })}
+                  />
+                  <div className="text-white/50 text-xs mt-1">Se usa como referencia; no afecta el cálculo de prescripción.</div>
+                </div>
+              </div>
+
+              <div className="mt-5 flex flex-wrap gap-2">
+                <button className="px-3 py-2 rounded-xl chip text-white text-sm font-semibold" onClick={exportJSON}>Exportar JSON</button>
+                <button className="px-3 py-2 rounded-xl chip text-white text-sm font-semibold" onClick={exportCSV}>Exportar CSV</button>
+
+                <label className="px-3 py-2 rounded-xl bg-white/10 border border-white/10 text-white text-sm font-semibold cursor-pointer hover:opacity-95">
+                  Importar JSON
+                  <input type="file" accept="application/json" className="hidden" onChange={(e) => importJSON(e.target.files?.[0])} />
+                </label>
+
+                <button className="px-3 py-2 rounded-xl bg-red-500/15 border border-red-500/30 text-red-200 text-sm font-semibold hover:opacity-95" onClick={resetAll}>
+                  Borrar todo
+                </button>
+              </div>
+
+              <div className="mt-3 text-white/50 text-xs">
+                Tip: si lo vas a usar en producción, te recomiendo moverlo a un hosting (GitHub Pages) o correr un servidor local
+                (para evitar bloqueos por políticas del navegador).
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+      const tabs = [
+        { id: "resumen", label: "Resumen" },
+        { id: "operacion", label: "Operación" },
+        { id: "canjes", label: "Canjes" },
+        { id: "modelo", label: "Modelo" },
+        { id: "config", label: "Config" },
+      ];
+
+      return (
+        <div className="min-h-screen">
+          <header className="sticky top-0 z-20">
+            <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border-b border-white/10">
+              <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <img src="logo.png" alt="Logo" className="w-10 h-10 rounded-2xl bg-white p-1" />
+                  <div>
+                    <div className="text-white text-lg font-extrabold leading-tight">Memopoints</div>
+                    <div className="text-white/60 text-sm -mt-0.5">INNVIDA Professional Circle · panel operativo</div>
+                  </div>
+                </div>
+
+                <div className="hidden md:flex items-center gap-2">
+                  {tabs.map(t => <TabButton key={t.id} id={t.id} label={t.label} />)}
+                </div>
+              </div>
+
+              <div className="md:hidden max-w-6xl mx-auto px-4 pb-4 flex flex-wrap gap-2">
+                {tabs.map(t => <TabButton key={t.id} id={t.id} label={t.label} />)}
+              </div>
+            </div>
+
+            {toast ? (
+              <div className="max-w-6xl mx-auto px-4 pt-3">
+                <div className={`rounded-2xl px-4 py-3 text-sm font-semibold ${toast.kind === "error" ? "bg-red-500/15 border border-red-500/30 text-red-200" : "bg-emerald-500/15 border border-emerald-500/30 text-emerald-200"}`}>
+                  {toast.msg}
+                </div>
+              </div>
+            ) : null}
+          </header>
+
+          <main className="max-w-6xl mx-auto px-4 py-6">
+            {activeTab === "resumen" ? renderResumen() : null}
+            {activeTab === "operacion" ? renderOperacion() : null}
+            {activeTab === "canjes" ? renderCanjes() : null}
+            {activeTab === "modelo" ? renderModelo() : null}
+            {activeTab === "config" ? renderConfig() : null}
+
+            <div className="mt-10 text-center text-white/40 text-xs">
+              Guardado local · Versión operativa · 2026-02-09
+            </div>
+          </main>
+        </div>
+      );
+    }
+
+    const rootEl = document.getElementById("root");
+    if (ReactDOM.createRoot) {
+      ReactDOM.createRoot(rootEl).render(<App />);
+    } else {
+      ReactDOM.render(<App />, rootEl);
+    }
+  </script>
+</body>
+</html>
